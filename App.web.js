@@ -1,9 +1,10 @@
-import { useMemo, useState } from "react";
-import { SafeAreaView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
-import { StatusBar } from "expo-status-bar";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useConversation } from "@elevenlabs/react";
+import "./App.web.css";
 
 const AGENT_ID = "agent_9801kjjt1x3ferhvtf6xb7nwh0a3";
+const NAME_BRIDGE_URL = "http://127.0.0.1:8081/api/person-name";
+const NAME_POLL_INTERVAL_MS = 1500;
 const SYSTEM_PROMPT = [
   "You are Alzheimer, a strict echo assistant.",
   "When the user sends a name, reply with exactly that same name and nothing else.",
@@ -30,21 +31,62 @@ function getMessageText(message) {
   return "";
 }
 
+function isDisconnectCommand(text) {
+  const normalized = text.toLowerCase().replace(/[^\w\s]/g, "").replace(/\s+/g, " ").trim();
+  return normalized === "disconnect";
+}
+
+function isLikelyUserMessage(message) {
+  const role = String(message?.role || message?.sender || message?.source || "").toLowerCase();
+  const type = String(message?.type || "").toLowerCase();
+  return (
+    role.includes("user") ||
+    role.includes("human") ||
+    type.includes("user") ||
+    type.includes("transcript") ||
+    Boolean(message?.user_transcription_event)
+  );
+}
+
 export default function App() {
   const [personName, setPersonName] = useState("");
   const [agentReply, setAgentReply] = useState("");
   const [errorText, setErrorText] = useState("");
   const [connecting, setConnecting] = useState(false);
+  const [bridgeStatus, setBridgeStatus] = useState("disconnected");
+  const autoEndingRef = useRef(false);
+  const lastBridgeNameRef = useRef("");
+
+  const endCall = async (auto = false) => {
+    try {
+      await conversation.endSession();
+    } catch (error) {
+      if (auto) {
+        autoEndingRef.current = false;
+        setErrorText(error?.message || "Unable to auto-end call.");
+      } else {
+        setErrorText(error?.message || "Unable to end call.");
+      }
+    }
+  };
 
   const conversation = useConversation({
     onConnect: () => {
       setErrorText("");
     },
-    onDisconnect: () => {},
+    onDisconnect: () => {
+      autoEndingRef.current = false;
+      setConnecting(false);
+    },
     onMessage: (message) => {
       const text = getMessageText(message).trim();
       if (text) {
         setAgentReply(text);
+
+        if (isDisconnectCommand(text) && isLikelyUserMessage(message) && !autoEndingRef.current) {
+          autoEndingRef.current = true;
+          endCall(true);
+        }
       }
     },
     onError: (error) => {
@@ -56,6 +98,42 @@ export default function App() {
     if (connecting) return "connecting";
     return conversation.status || "disconnected";
   }, [connecting, conversation.status]);
+
+  useEffect(() => {
+    let stopped = false;
+
+    const fetchBridgeName = async () => {
+      try {
+        const response = await fetch(NAME_BRIDGE_URL);
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+        const payload = await response.json();
+        const incomingName = String(payload?.name || "").trim();
+
+        if (!stopped) {
+          setBridgeStatus("connected");
+        }
+        if (incomingName && incomingName !== lastBridgeNameRef.current) {
+          lastBridgeNameRef.current = incomingName;
+          if (!stopped) {
+            setPersonName(incomingName);
+          }
+        }
+      } catch (_error) {
+        if (!stopped) {
+          setBridgeStatus("disconnected");
+        }
+      }
+    };
+
+    fetchBridgeName();
+    const timer = setInterval(fetchBridgeName, NAME_POLL_INTERVAL_MS);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+    };
+  }, []);
 
   const ensureSession = async () => {
     if (conversation.status === "connected") {
@@ -79,7 +157,23 @@ export default function App() {
   };
 
   const handleEnter = async () => {
-    const trimmed = personName.trim();
+    let trimmed = personName.trim();
+    if (!trimmed) {
+      try {
+        const response = await fetch(NAME_BRIDGE_URL);
+        if (response.ok) {
+          const payload = await response.json();
+          const bridgeName = String(payload?.name || "").trim();
+          if (bridgeName) {
+            setPersonName(bridgeName);
+            trimmed = bridgeName;
+          }
+        }
+      } catch (_error) {
+        // Ignore endpoint read errors and fall through to existing validation.
+      }
+    }
+
     if (!trimmed) {
       setAgentReply("Please enter a name.");
       return;
@@ -94,108 +188,35 @@ export default function App() {
   };
 
   const handleEndCall = async () => {
-    try {
-      await conversation.endSession();
-    } catch (error) {
-      setErrorText(error?.message || "Unable to end call.");
-    }
+    await endCall(false);
   };
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <StatusBar style="dark" />
-      <View style={styles.container}>
-        <Text style={styles.title}>Who do you want to learn about?</Text>
-        <TextInput
-          style={styles.input}
-          placeholder="Enter a person's name"
-          value={personName}
-          onChangeText={setPersonName}
-          autoCapitalize="words"
-          returnKeyType="done"
-          onSubmitEditing={handleEnter}
-        />
-        <TouchableOpacity style={styles.button} onPress={handleEnter} activeOpacity={0.85}>
-          <Text style={styles.buttonText}>Enter</Text>
-        </TouchableOpacity>
-        {personName.trim() ? (
-          <TouchableOpacity style={styles.endButton} onPress={handleEndCall} activeOpacity={0.85}>
-            <Text style={styles.endButtonText}>End Call</Text>
-          </TouchableOpacity>
-        ) : null}
+    <div className="pageGradient">
+      <main className="container">
+        <section className="notebookCard">
+          <h1 className="title">Who do you want to learn about?</h1>
+          <input
+            className="input"
+            placeholder="Waiting for terminal/API name..."
+            value={personName}
+            readOnly
+          />
+          <button className="button" onClick={handleEnter} type="button">
+            Enter
+          </button>
+          {personName.trim() ? (
+            <button className="endButton" onClick={handleEndCall} type="button">
+              End Call
+            </button>
+          ) : null}
 
-        <Text style={styles.meta}>Agent status: {statusLabel}</Text>
-        {agentReply ? <Text style={styles.reply}>Agent reply: {agentReply}</Text> : null}
-        {errorText ? <Text style={styles.error}>{errorText}</Text> : null}
-      </View>
-    </SafeAreaView>
+          <p className="meta">Agent status: {statusLabel}</p>
+          <p className="meta">Terminal name bridge: {bridgeStatus}</p>
+          {agentReply ? <p className="reply">Agent reply: {agentReply}</p> : null}
+          {errorText ? <p className="error">{errorText}</p> : null}
+        </section>
+      </main>
+    </div>
   );
 }
-
-const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: "#f6f7fb"
-  },
-  container: {
-    flex: 1,
-    justifyContent: "center",
-    paddingHorizontal: 20
-  },
-  title: {
-    fontSize: 22,
-    fontWeight: "700",
-    color: "#1f2937",
-    marginBottom: 16
-  },
-  input: {
-    height: 50,
-    borderWidth: 1,
-    borderColor: "#cbd5e1",
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    fontSize: 16,
-    backgroundColor: "#ffffff"
-  },
-  button: {
-    marginTop: 14,
-    height: 50,
-    borderRadius: 10,
-    backgroundColor: "#111827",
-    justifyContent: "center",
-    alignItems: "center"
-  },
-  buttonText: {
-    color: "#ffffff",
-    fontSize: 16,
-    fontWeight: "600"
-  },
-  endButton: {
-    marginTop: 10,
-    height: 46,
-    borderRadius: 10,
-    backgroundColor: "#7f1d1d",
-    justifyContent: "center",
-    alignItems: "center"
-  },
-  endButtonText: {
-    color: "#ffffff",
-    fontSize: 15,
-    fontWeight: "600"
-  },
-  meta: {
-    marginTop: 14,
-    color: "#4b5563",
-    fontSize: 14
-  },
-  reply: {
-    marginTop: 8,
-    color: "#111827",
-    fontSize: 16
-  },
-  error: {
-    marginTop: 8,
-    color: "#b91c1c",
-    fontSize: 14
-  }
-});
