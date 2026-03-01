@@ -1,10 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+<<<<<<< HEAD
+=======
+import { SafeAreaView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { StatusBar } from "expo-status-bar";
+>>>>>>> 16d98d2 (adding all files)
 import { useConversation } from "@elevenlabs/react";
 import "./App.web.css";
 
 const AGENT_ID = "agent_9801kjjt1x3ferhvtf6xb7nwh0a3";
 const NAME_BRIDGE_URL = "http://127.0.0.1:8081/api/person-name";
 const NAME_POLL_INTERVAL_MS = 1500;
+<<<<<<< HEAD
+=======
+const PAGE_GRADIENT_STYLE = {
+  minHeight: "100vh",
+  backgroundImage: "linear-gradient(160deg, #d8b4fe 0%, #f4edff 45%, #ffffff 100%)"
+};
+>>>>>>> 16d98d2 (adding all files)
 const SYSTEM_PROMPT = [
   "You are Alzheimer, a strict echo assistant.",
   "When the user sends a name, reply with exactly that same name and nothing else.",
@@ -192,6 +204,7 @@ export default function App() {
   };
 
   return (
+<<<<<<< HEAD
     <div className="pageGradient">
       <main className="container">
         <section className="notebookCard">
@@ -220,3 +233,130 @@ export default function App() {
     </div>
   );
 }
+=======
+    <div style={PAGE_GRADIENT_STYLE}>
+      <SafeAreaView style={styles.safeArea}>
+        <StatusBar style="dark" />
+        <View style={styles.container}>
+          <View style={styles.notebookCard}>
+            <Text style={styles.title}>Who do you want to learn about?</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="Waiting for terminal/API name..."
+              value={personName}
+              editable={false}
+            />
+            <TouchableOpacity style={styles.button} onPress={handleEnter} activeOpacity={0.85}>
+              <Text style={styles.buttonText}>Enter</Text>
+            </TouchableOpacity>
+            {personName.trim() ? (
+              <TouchableOpacity style={styles.endButton} onPress={handleEndCall} activeOpacity={0.85}>
+                <Text style={styles.endButtonText}>End Call</Text>
+              </TouchableOpacity>
+            ) : null}
+
+            <Text style={styles.meta}>Agent status: {statusLabel}</Text>
+            <Text style={styles.meta}>Terminal name bridge: {bridgeStatus}</Text>
+            {agentReply ? <Text style={styles.reply}>Agent reply: {agentReply}</Text> : null}
+            {errorText ? <Text style={styles.error}>{errorText}</Text> : null}
+          </View>
+        </View>
+      </SafeAreaView>
+    </div>
+  );
+}
+
+const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: "transparent"
+  },
+  container: {
+    flex: 1,
+    justifyContent: "center",
+    paddingHorizontal: 20
+  },
+  notebookCard: {
+    backgroundColor: "#fffafc",
+    borderRadius: 18,
+    borderWidth: 2,
+    borderColor: "#e9d5ff",
+    padding: 20,
+    shadowColor: "#7c3aed",
+    shadowOpacity: 0.15,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 6
+  },
+  title: {
+    fontSize: 22,
+    fontWeight: "700",
+    color: "#1f2937",
+    marginBottom: 16
+  },
+  input: {
+    height: 50,
+    borderWidth: 2,
+    borderColor: "#c4b5fd",
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    fontSize: 16,
+    backgroundColor: "#ffffff"
+  },
+  button: {
+    marginTop: 14,
+    height: 50,
+    borderRadius: 12,
+    borderWidth: 2,
+    borderColor: "#a78bfa",
+    backgroundColor: "#ede9fe",
+    justifyContent: "center",
+    alignItems: "center",
+    shadowColor: "#a78bfa",
+    shadowOpacity: 0.22,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 3
+  },
+  buttonText: {
+    color: "#4c1d95",
+    fontSize: 16,
+    fontWeight: "700"
+  },
+  endButton: {
+    marginTop: 10,
+    height: 46,
+    borderRadius: 12,
+    borderWidth: 2,
+    borderColor: "#f0abfc",
+    backgroundColor: "#fdf2f8",
+    justifyContent: "center",
+    alignItems: "center",
+    shadowColor: "#f9a8d4",
+    shadowOpacity: 0.22,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 3
+  },
+  endButtonText: {
+    color: "#831843",
+    fontSize: 15,
+    fontWeight: "700"
+  },
+  meta: {
+    marginTop: 14,
+    color: "#5b21b6",
+    fontSize: 14
+  },
+  reply: {
+    marginTop: 8,
+    color: "#1f2937",
+    fontSize: 16
+  },
+  error: {
+    marginTop: 8,
+    color: "#b91c1c",
+    fontSize: 14
+  }
+});
+>>>>>>> 16d98d2 (adding all files)
